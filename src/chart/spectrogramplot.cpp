@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "spectrogramplot.h"
+#include <algorithm>
 
 using namespace Chart;
 
@@ -48,6 +49,9 @@ void SpectrogramPlot::setSettings(Settings *settings) noexcept
                                                                m_autoRange).toBool());
     setAutoSpan(m_settings->reactValue<SpectrogramPlot, int>("autoSpan", this, &SpectrogramPlot::autoSpanChanged,
                                                              m_autoSpan).toInt());
+    setTimeSmoothing(m_settings->reactValue<SpectrogramPlot, int>("timeSmoothing", this,
+                                                                  &SpectrogramPlot::timeSmoothingChanged,
+                                                                  m_timeSmoothing).toInt());
 }
 
 void SpectrogramPlot::storeSettings() noexcept
@@ -63,6 +67,22 @@ void SpectrogramPlot::storeSettings() noexcept
     m_settings->setValue("colors", m_colorScheme);
     m_settings->setValue("autoRange", m_autoRange);
     m_settings->setValue("autoSpan", m_autoSpan);
+    m_settings->setValue("timeSmoothing", m_timeSmoothing);
+}
+
+int SpectrogramPlot::timeSmoothing() const
+{
+    return m_timeSmoothing;
+}
+
+void SpectrogramPlot::setTimeSmoothing(int ms)
+{
+    ms = std::max(0, std::min(2000, ms));
+    if (m_timeSmoothing != ms) {
+        m_timeSmoothing = ms;
+        emit timeSmoothingChanged(m_timeSmoothing);
+        update();
+    }
 }
 
 bool SpectrogramPlot::autoRange() const

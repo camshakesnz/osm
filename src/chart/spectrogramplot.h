@@ -35,6 +35,8 @@ class SpectrogramPlot : public FrequencyBasedPlot
     Q_PROPERTY(bool autoRange READ autoRange WRITE setAutoRange NOTIFY autoRangeChanged)
     //! auto range: dB from white down to nothing
     Q_PROPERTY(int autoSpan READ autoSpan WRITE setAutoSpan NOTIFY autoSpanChanged)
+    //! light smoothing over time, ms (0 = off); separate from the measurement's averaging
+    Q_PROPERTY(int timeSmoothing READ timeSmoothing WRITE setTimeSmoothing NOTIFY timeSmoothingChanged)
 
 public:
     SpectrogramPlot(Settings *settings, QQuickItem *parent = Q_NULLPTR);
@@ -56,6 +58,8 @@ public:
     void setAutoRange(bool autoRange);
     int autoSpan() const;
     void setAutoSpan(int span);
+    int timeSmoothing() const;
+    void setTimeSmoothing(int ms);
     QColor plotAreaColor() const override;
     void setColorScheme(int scheme);
     void setActive(bool active);
@@ -68,6 +72,7 @@ signals:
     void colorSchemeChanged(int);
     void autoRangeChanged(bool);
     void autoSpanChanged(int);
+    void timeSmoothingChanged(int);
 
 protected:
     virtual SeriesItem *createSeriesFromSource(const Shared::Source &source) override;
@@ -77,6 +82,7 @@ protected:
     int m_colorScheme;
     bool m_autoRange = true;
     int m_autoSpan = 50;
+    int m_timeSmoothing = 150;
 };
 }
 #endif // SPECTROGRAMPLOT_H

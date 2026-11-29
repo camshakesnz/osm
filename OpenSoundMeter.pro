@@ -80,6 +80,7 @@ SOURCES += src/main.cpp \
     src/shared/sourcelist_shared.cpp \
     src/source/equalizer.cpp \
     src/sourcelist.cpp \
+    src/spllogger.cpp \
     src/targettrace.cpp \
     \
     src/math/bandpass.cpp \
@@ -251,6 +252,7 @@ HEADERS += \
     src/source/sourcewindowing.h \
     src/shared/source_shared.h \
     src/sourcelist.h \
+    src/spllogger.h \
     src/model/metertablemodel.h \
     src/model/sourcemodel.h \
     src/source/standardline.h \

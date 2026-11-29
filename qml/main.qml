@@ -243,7 +243,7 @@ ApplicationWindow {
             return;
         }
         // chart settings belong to the charts being replaced
-        if (bottomtab.currentQml && /\/(Plot|SPL|Loudness)\//.test(String(bottomtab.currentQml))) {
+        if (bottomtab.currentQml && /\/(Plot|SPL|Loudness|Clock|SplLog)\//.test(String(bottomtab.currentQml))) {
             bottomtab.reset();
         }
         previousViewId = currentViewId;

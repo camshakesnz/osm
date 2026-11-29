@@ -45,6 +45,7 @@ protected:
         historyRowData data;
     };
     std::deque<historyRow> history;
+    static const unsigned int MAX_HISTORY = 52;
 
 private:
     int m_min, m_mid, m_max;
@@ -52,6 +53,8 @@ private:
     bool m_autoRange = true;
     int m_autoSpan = 50;
     SpectrogramPalette::AutoRange m_autoLevels;
+    SpectrogramPalette::TimeSmoothing m_smoothing;
+    int m_timeSmoothing = 150;
     unsigned int m_pointsPerOctave;
     QElapsedTimer m_timer;
 

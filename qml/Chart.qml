@@ -23,6 +23,8 @@ import OpenSoundMeter 1.0
 import "elements"
 import "SPL" as SPL;
 import "Loudness" as Loudness
+import "Clock" as Clock
+import "SplLog" as SplLog
 
 Item {
     id: chartview
@@ -36,7 +38,8 @@ Item {
     readonly property bool mouseOver: chartHover.hovered || opener.containsMouse ||
                                       settingsButton.hovered || popOutButton.hovered || smoothingButton.hovered ||
                                       (splGrid.visible && splGrid.hovered) ||
-                                      (loudnessLoader.item ? loudnessLoader.item.hovered === true : false)
+                                      (loudnessLoader.item ? loudnessLoader.item.hovered === true : false) ||
+                                      (qmlViewLoader.item ? qmlViewLoader.item.hovered === true : false)
 
     VariableChart {
         id: chart
@@ -414,6 +417,26 @@ Item {
         }
     }
 
+    //! other charts drawn in QML: the clock and the SPL log
+    Loader {
+        id: qmlViewLoader
+        anchors.fill: parent
+        active: chart.type == "Clock" || chart.type == "SPL Log"
+        sourceComponent: chart.type == "Clock" ? clockComponent : splLogComponent
+    }
+    Component {
+        id: clockComponent
+        Clock.ClockView {
+            settings: chartview.settings
+        }
+    }
+    Component {
+        id: splLogComponent
+        SplLog.SplLogView {
+            settings: chartview.settings
+        }
+    }
+
     //! the corner buttons (settings, pop-out) only show while the mouse is over this chart
     HoverHandler {
         id: chartHover
@@ -423,6 +446,8 @@ Item {
     function openSettings() {
         if (chart.type == "Loudness" && loudnessLoader.item) {
             loudnessLoader.item.openSettings();
+        } else if (qmlViewLoader.item) {
+            qmlViewLoader.item.openSettings();
         } else if (chart.plot && opener.propertiesQml) {
             applicationWindow.properiesbar.open(chart.plot, opener.propertiesQml, chart.type);
         }
@@ -430,7 +455,8 @@ Item {
 
     Button {
         id: settingsButton
-        visible: (chart.plot && opener.propertiesQml) || chart.type == "Loudness"
+        visible: (chart.plot && opener.propertiesQml) || chart.type == "Loudness" ||
+                 chart.type == "Clock" || chart.type == "SPL Log"
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.leftMargin: 2
@@ -457,7 +483,8 @@ Item {
         id: smoothingButton
         readonly property bool available: chart.plot && chart.plot.pointsPerOctave !== undefined &&
                                           chart.type != "Nyquist"
-        readonly property var options: chart.type == "Spectrum" ? [0, 1, 3, 6, 12, 24, 48] : [1, 3, 6, 12, 24, 48]
+        readonly property var options: chart.type == "Spectrum" ? [0, 1, 3, 6, 12, 24, 48] :
+                                       chart.type == "Spectrogram" ? [3, 6, 12, 24, 48, 96] : [1, 3, 6, 12, 24, 48]
         function label(ppo) {
             return ppo > 0 ? "1/" + ppo + " oct" : qsTr("raw");
         }
@@ -535,12 +562,12 @@ Item {
         implicitHeight: Material.buttonHeight
         background: null
         // over the SPL meters it would cover the third meter's title: show it on hover
-        readonly property bool hideUntilHover: chart.type == "Numeric"
+        readonly property bool hideUntilHover: chart.type == "Numeric" || chart.type == "Clock"
         opacity: !hideUntilHover || chartview.mouseOver || hovered || popup.visible ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 150 } }
         model: applicationAppearance.experimentFunctions ?
-                   ["Spectrum", "Magnitude", "Phase", "Impulse", "Step", "Coherence", "Group Delay", "Phase Delay", "Spectrogram", "Level", "Numeric", "Loudness", "Crest Factor", "Nyquist"] :
-                   ["Spectrum", "Magnitude", "Phase", "Impulse", "Step", "Coherence", "Group Delay", "Spectrogram", "Level", "Numeric", "Loudness"]
+                   ["Spectrum", "Magnitude", "Phase", "Impulse", "Step", "Coherence", "Group Delay", "Phase Delay", "Spectrogram", "Level", "Numeric", "Loudness", "Clock", "SPL Log", "Crest Factor", "Nyquist"] :
+                   ["Spectrum", "Magnitude", "Phase", "Impulse", "Step", "Coherence", "Group Delay", "Spectrogram", "Level", "Numeric", "Loudness", "Clock", "SPL Log"]
         currentIndex: model.indexOf(type)
         onCurrentIndexChanged: {
             var pb = applicationWindow.properiesbar;

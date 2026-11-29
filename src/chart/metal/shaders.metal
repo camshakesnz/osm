@@ -196,3 +196,40 @@ fragment float4 fillPointColor (
 {
     return in.color;
 }
+
+// spectrogram: colour per pixel from the level's place on the palette
+// (x: 0 = min, 1 = mid, 2 = max; y: fade below 0; z: 1 = classic colours)
+static float3 spectrogramHeat(float p)
+{
+    const float3 navy   = float3(0.02, 0.03, 0.32);
+    const float3 blue   = float3(0.05, 0.18, 0.78);
+    const float3 green  = float3(0.05, 0.60, 0.10);
+    const float3 yellow = float3(0.82, 0.72, 0.04);
+    const float3 red    = float3(0.90, 0.14, 0.04);
+    const float3 white  = float3(1.00, 1.00, 1.00);
+    if (p < 0.50) return mix(navy,   blue,   p / 0.50);
+    if (p < 1.00) return mix(blue,   green,  (p - 0.50) / 0.50);
+    if (p < 1.35) return mix(green,  yellow, (p - 1.00) / 0.35);
+    if (p < 1.65) return mix(yellow, red,    (p - 1.35) / 0.30);
+    return mix(red, white, clamp((p - 1.65) / 0.35, 0.0, 1.0));
+}
+
+static float3 spectrogramClassic(float p)
+{
+    const float3 blue  = float3(0.129, 0.588, 0.953);
+    const float3 green = float3(0.545, 0.765, 0.290);
+    const float3 red   = float3(0.957, 0.263, 0.212);
+    if (p < 1.0) return mix(blue, green, p);
+    return mix(green, red, clamp(p - 1.0, 0.0, 1.0));
+}
+
+fragment float4 spectrogramColor (
+    VertexColorOut in [[stage_in]]
+)
+{
+    float p = min(in.color.x, 2.0);
+    float fade = max(in.color.y, 0.001);
+    float alpha = p < 0.0 ? clamp(1.0 + p / fade, 0.0, 1.0) : 1.0;
+    float3 c = in.color.z > 0.5 ? spectrogramClassic(max(p, 0.0)) : spectrogramHeat(max(p, 0.0));
+    return float4(c, alpha);
+}

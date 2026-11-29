@@ -228,6 +228,34 @@ levels sit in the greens, anything louder than the recent peak goes red, white f
 and nothing (black) more than the *range* below the peak. A quiet room or silence stays dark.
 Untick *auto* to use fixed min/mid/max levels.
 
+The colours are worked out per pixel from the level, so they blend through the palette (blue,
+green, yellow…) instead of in blocks. The spectrograph ignores the measurement's averaging (a
+long LPF would make it lag) and has its own light **time** smoothing in its ⚙ settings (150 ms by
+default; *off* shows every FFT frame). Resolution goes up to 1/96 octave.
+
+# Clock
+
+Pick **Clock** as a chart type for a big clock with seconds. Its ⚙ settings: 24 or 12 hour, the
+colour, and an optional date line. Pop it out (↗) to put it on another screen.
+
+# SPL logging
+
+Pick **SPL Log** as a chart type. Choose the measurement, the weighting (A/C/Z), Fast or Slow and
+the peak weighting, then **Start log**. Logging carries on whatever view or charts you switch to,
+until **Stop log**. The chart shows:
+
+- the level now, the max peak (e.g. LCpeak) and the max time-weighted level (e.g. LAF max);
+- the loudest Leq over any **5, 10 and 15 minutes** (marked *so far* until the log is that long),
+  with the Leq over the last 5/10/15 minutes underneath;
+- the Leq over the whole log, and a graph of the level over time (1 s Leq, peaks and the rolling
+  Leq for the limit window).
+
+The ⚙ settings set an optional **limit** (e.g. 100 dB LAeq over 15 min: that tile turns red and
+the graph shows the line), plus a title and notes for the report. **Save PDF…** makes an A4
+report with the figures and the graph; **CSV…** saves one line per second. While logging, a CSV
+copy is also written as it goes to the app data folder (`SPL logs`), so a crash doesn't lose it.
+Levels are the same as the SPL meters show, so calibrate the measurement first.
+
 # Measurements kept off the charts
 
 Each measurement block has a small **◉** button next to its name. Click it (it turns orange, **◌**)

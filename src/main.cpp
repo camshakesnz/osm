@@ -15,6 +15,7 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+#include "spllogger.h"
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QtQuick/QQuickView>
@@ -98,6 +99,7 @@ int main(int argc, char *argv[])
     audio::Client::getInstance();
     auto generator = std::make_shared<Generator>(settings.getGroup("generator"));
     Shared::SourceList sourceList = std::make_shared<SourceList>();
+    SplLogger splLogger(sourceList.get());
     sourceList->setStoreChirpSets(true);
     AutoSaver autoSaver(settings.getGroup("autosaver"), sourceList);
     auto t = new TargetTrace(settings.getGroup("targettrace"));
@@ -125,6 +127,9 @@ int main(int argc, char *argv[])
     qmlRegisterType<Appearance>("OpenSoundMeter", 1, 0, "Appearance");
     qmlRegisterType<Notifier>("OpenSoundMeter", 1, 0, "Notifier");
     qmlRegisterType<Chart::MeterPlot>("OpenSoundMeter", 1, 0, "MeterPlot");
+    qmlRegisterType<SplLogGraph>("OpenSoundMeter", 1, 0, "SplLogGraph");
+    qmlRegisterUncreatableType<SplLogger>("OpenSoundMeter", 1, 0, "SplLogger",
+                                          QStringLiteral("use splLogger"));
     qmlRegisterType<Source::Group>("OpenSoundMeter", 1, 0, "SourceGroup");
 #ifdef Q_OS_IOS
     //replace for QQuickControls2 FileDialog:
@@ -138,6 +143,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("applicationSettings", &settings);
     engine.rootContext()->setContextProperty("applicationAppearance", &appearence);
     engine.rootContext()->setContextProperty("sourceList", sourceList.get());
+    engine.rootContext()->setContextProperty("splLogger", &splLogger);
     engine.rootContext()->setContextProperty("generatorModel", generator.get());
     engine.rootContext()->setContextProperty("targetTraceModel", t);
     engine.rootContext()->setContextProperty("notifier", notifier);

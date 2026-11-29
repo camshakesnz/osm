@@ -23,7 +23,7 @@
 
 namespace Chart {
 
-enum Type {RTA, Magnitude, Phase, Scope, Impulse, Step, Coherence, GroupDelay, PhaseDelay, Spectrogram, CrestFactor, Nyquist, Level, SPL, Loudness};
+enum Type {RTA, Magnitude, Phase, Scope, Impulse, Step, Coherence, GroupDelay, PhaseDelay, Spectrogram, CrestFactor, Nyquist, Level, SPL, Loudness, Clock, SplLog};
 static std::map<Type, QString> typeMap = {
     {RTA,       "Spectrum"},
     {Magnitude, "Magnitude"},
@@ -39,7 +39,9 @@ static std::map<Type, QString> typeMap = {
     {Nyquist,   "Nyquist"},
     {Level,     "Level"},
     {SPL,       "Numeric"},
-    {Loudness,  "Loudness"}
+    {Loudness,  "Loudness"},
+    {Clock,     "Clock"},
+    {SplLog,    "SPL Log"}
 };
 }
 #endif // TYPE_H

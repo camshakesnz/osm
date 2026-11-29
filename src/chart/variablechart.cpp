@@ -102,7 +102,9 @@ void VariableChart::initType()
 
     case SPL:
     case Loudness:
-        // drawn in QML (SPL/Grid.qml, Loudness/LoudnessView.qml)
+    case Clock:
+    case SplLog:
+        // drawn in QML (SPL/Grid.qml, Loudness/LoudnessView.qml, Clock/ClockView.qml, SplLog/SplLogView.qml)
         newPlot = nullptr;
         break;
 

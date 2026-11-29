@@ -65,6 +65,10 @@
         <file alias="Loudness/LoudnessView.qml">qml/Loudness/LoudnessView.qml</file>
         <file alias="Loudness/LevelBar.qml">qml/Loudness/LevelBar.qml</file>
         <file alias="Loudness/LoudnessProperties.qml">qml/Loudness/LoudnessProperties.qml</file>
+        <file alias="Clock/ClockView.qml">qml/Clock/ClockView.qml</file>
+        <file alias="Clock/ClockProperties.qml">qml/Clock/ClockProperties.qml</file>
+        <file alias="SplLog/SplLogView.qml">qml/SplLog/SplLogView.qml</file>
+        <file alias="SplLog/SplLogProperties.qml">qml/SplLog/SplLogProperties.qml</file>
         <file alias="SPL/Meter.qml">qml/SPL/Meter.qml</file>
         <file alias="SPL/MeterProperties.qml">qml/SPL/MeterProperties.qml</file>
         <file alias="source/Filter.qml">qml/source/Filter.qml</file>

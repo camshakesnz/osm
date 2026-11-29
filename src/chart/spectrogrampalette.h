@@ -19,7 +19,9 @@
 #define CHART_SPECTROGRAMPALETTE_H
 
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <vector>
 
 namespace Chart {
 namespace SpectrogramPalette {
@@ -115,6 +117,136 @@ inline Rgba color(float value, float min, float mid, float max, int type)
  * suit whatever is playing (like Smaart's dynamic thresholds). Green sits just below
  * the recent peak, red above it, white 12 dB above it and nothing below `span`.
  */
+//! For drawing on the GPU: where a level sits on the palette (0 = min, 1 = mid,
+//! 2 = max) and how far below 0 it fades to nothing, in the same units. The
+//! shader turns this into a colour per pixel, so colours blend through the palette
+//! (blue, green, yellow...) instead of straight between two RGB values.
+struct Shade {
+    float position, fade;
+};
+
+inline Shade shade(float value, float min, float mid, float max, int type)
+{
+    constexpr float floor = -140.f;
+    if (mid <= min) {
+        mid = min + 1.f;
+    }
+    if (max <= mid) {
+        max = mid + 1.f;
+    }
+    if (!(value > floor)) {
+        value = floor;
+    }
+    float position = (value < mid) ? (value - min) / (mid - min) : 1.f + (value - mid) / (max - mid);
+    if (position > 2.f) {
+        position = 2.f;
+    }
+    // heat fades in over 10 dB below min, classic from the floor up to min
+    float fade = (type == Classic ? (min - floor) : 10.f) / (mid - min);
+    if (fade < 0.001f) {
+        fade = 0.001f;
+    }
+    // silence: just past invisible, so it doesn't drag its neighbours' colour around
+    if (position < -fade) {
+        position = -fade;
+    }
+    return {position, fade};
+}
+
+//! Light smoothing over time for each band (in power), separate from the
+//! measurement's own averaging: takes the flicker out of single FFT frames
+//! without the lag of a long average.
+struct TimeSmoothing {
+    std::vector<float> state;
+    float k = 1.f;
+    std::size_t band = 0;
+
+    //! start a row: seconds since the last one, tau = time constant in seconds
+    void begin(float seconds, float tau)
+    {
+        band = 0;
+        k = (tau > 0.f && seconds > 0.f) ? 1.f - std::exp(-seconds / tau) : 1.f;
+    }
+    //! next band's power in, smoothed power out
+    float next(float power)
+    {
+        if (!std::isfinite(power)) {
+            power = 0.f;
+        }
+        if (band >= state.size()) {
+            state.push_back(power);
+        } else {
+            state[band] += k * (power - state[band]);
+        }
+        return state[band++];
+    }
+    //! at the end of a row: forget bands that weren't there (e.g. ppo changed)
+    void end()
+    {
+        if (band < state.size()) {
+            state.resize(band);
+        }
+    }
+};
+
+//! Fills a triangle-strip mesh from the history, newest row at time 0.
+//! Vertex: frequency, time, palette position, fade, scheme, 0.
+//! historyRow has `time` (ms since the previous row) and `data` of {frequency, dB, ...}.
+template<class History>
+inline void buildMesh(const History &history, int min, int mid, int max, int scheme,
+                      float *vertices, std::size_t maxFloats, unsigned int *indices, std::size_t maxIndices,
+                      unsigned int &vertexCount, unsigned int &indexCount)
+{
+    vertexCount = 0;
+    indexCount = 0;
+    if (history.empty()) {
+        return;
+    }
+    const std::size_t rowSize = history.back().data.size();
+    if (rowSize == 0) {
+        return;
+    }
+    std::size_t j = 0;
+    unsigned int rows = 0;
+    float t = 0.f;
+    for (auto row = history.crbegin(); row != history.crend(); ++row) {
+        const float tStep = row->time / 1000.f;
+        if (row->data.size() != rowSize || j + rowSize * 6 > maxFloats) {
+            t += tStep;
+            continue;
+        }
+        for (const auto &point : row->data) {
+            const auto s = shade(point[1], static_cast<float>(min), static_cast<float>(mid),
+                                 static_cast<float>(max), scheme);
+            vertices[j + 0] = point[0];
+            vertices[j + 1] = t;
+            vertices[j + 2] = s.position;
+            vertices[j + 3] = s.fade;
+            vertices[j + 4] = scheme == Classic ? 1.f : 0.f;
+            vertices[j + 5] = 0.f;
+            j += 6;
+        }
+        ++rows;
+        t += tStep;
+    }
+    vertexCount = static_cast<unsigned int>(j / 6);
+
+    // one strip between each pair of neighbouring rows, joined by repeated vertices
+    for (unsigned int r = 0; r + 1 < rows; ++r) {
+        if (indexCount + 2 * rowSize + 2 > maxIndices) {
+            break;
+        }
+        const unsigned int a = static_cast<unsigned int>(r * rowSize),
+                           b = static_cast<unsigned int>((r + 1) * rowSize);
+        indices[indexCount++] = a;
+        for (unsigned int i = 0; i < rowSize; ++i) {
+            indices[indexCount++] = a + i;
+            indices[indexCount++] = b + i;
+        }
+        indices[indexCount++] = static_cast<unsigned int>(b + rowSize - 1);
+    }
+}
+
 struct AutoRange {
     float peak = -1000.f;
 

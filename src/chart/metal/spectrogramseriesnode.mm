@@ -42,7 +42,7 @@ void SpectrogramSeriesNode::initRender()
 {
     auto library = id_cast(MTLLibrary, m_library);
     auto vertexProgram = [library newFunctionWithName:@"logColorVertex" ];
-    auto fragmentProgram = [library newFunctionWithName:@"fillPointColor" ];
+    auto fragmentProgram = [library newFunctionWithName:@"spectrogramColor" ];
 
     MTLVertexDescriptor *inputLayout = [MTLVertexDescriptor vertexDescriptor];
     inputLayout.attributes[0].format = MTLVertexFormatFloat2;
@@ -104,6 +104,7 @@ void SpectrogramSeriesNode::synchronizeSeries()
         m_colorScheme = spectrogramPlot->colorScheme();
         m_autoRange = spectrogramPlot->autoRange();
         m_autoSpan = spectrogramPlot->autoSpan();
+        m_timeSmoothing = spectrogramPlot->timeSmoothing();
         m_plotActive = spectrogramPlot->active();
     }
 }
@@ -113,20 +114,15 @@ void SpectrogramSeriesNode::updateHistory()
     //QSGRenderThread
     Q_ASSERT(thread() == QThread::currentThread());
 
-    float floor = -140.f;
+    constexpr float floor = -140.f;
 
     std::lock_guard guard(m_active);
-    historyRowData rowData;
     historyRow row;
     row.time = static_cast<int>(m_timer.restart());
     row.data.reserve(m_pointsPerOctave * 11);
     float value = 0.f;
-    // automatic levels follow the recent peak (one row behind, which nobody can see)
-    int levelMin = m_min, levelMid = m_mid, levelMax = m_max;
-    if (m_autoRange) {
-        m_autoLevels.thresholds(static_cast<float>(m_autoSpan), levelMin, levelMid, levelMax);
-    }
     float rowPeak = -1000.f;
+    m_smoothing.begin(row.time / 1000.f, m_timeSmoothing / 1000.f);
     auto accumalte = [this, &value] (const unsigned int &i) {
         if (i == 0) {
             return ;
@@ -135,25 +131,15 @@ void SpectrogramSeriesNode::updateHistory()
         value += level * level;
     };
     auto collected = [&] (const float & start, const float & end, const unsigned int &) {
-
-        value = 10 * log10f(value) + LEVEL_NORMALIZATION;
-
-        if (!std::isnormal(value)) {
+        value = 10 * log10f(m_smoothing.next(value)) + LEVEL_NORMALIZATION;
+        if (!std::isfinite(value) || value < floor) {
             value = floor;
         }
         if (value > rowPeak) {
             rowPeak = value;
         }
-        const auto c = SpectrogramPalette::color(value, static_cast<float>(levelMin), static_cast<float>(levelMid),
-                                                 static_cast<float>(levelMax), m_colorScheme);
-        historyPoint rgb;
-        rgb[0] = (start + end) / 2.f;
-        rgb[1] = c.r;
-        rgb[2] = c.g;
-        rgb[3] = c.b;
-        rgb[4] = c.a;
-        row.data.push_back(rgb);
-
+        // keep the level: colours are worked out when drawing
+        row.data.push_back({(start + end) / 2.f, value, 0.f, 0.f, 0.f});
         value = 0;
     };
 
@@ -162,6 +148,7 @@ void SpectrogramSeriesNode::updateHistory()
         m_source->lock();
         iterate(m_pointsPerOctave, accumalte, collected);
         m_source->unlock();
+        m_smoothing.end();
         ++m_historySerial;
 
         m_autoLevels.update(rowPeak, row.time / 1000.f);
@@ -181,9 +168,6 @@ void SpectrogramSeriesNode::renderSeries()
         clearRender();
         return;
     }
-
-    unsigned int maxBufferSize = MAX_HISTORY * (m_pointsPerOctave * 12 + 4) * 6,
-                 verticiesCount = 0, maxIndicesCount = 0, indicesCount = 0;
 
     // nothing new since the last frame: draw the mesh already in the buffers
     const bool reuse = !m_refreshBuffers && m_builtSerial == m_historySerial &&
@@ -212,10 +196,15 @@ void SpectrogramSeriesNode::renderSeries()
         [id_cast(MTLBuffer, m_indiciesBuffer) release];
         m_vertexBuffer = m_indiciesBuffer = nullptr;
     }
+    const std::size_t rowSize = m_history.back().data.size();
+    const unsigned int maxBufferSize = static_cast<unsigned int>(MAX_HISTORY * rowSize * 6);
+    const unsigned int maxIndicesCount = static_cast<unsigned int>(MAX_HISTORY * (2 * rowSize + 2));
+    if (!maxBufferSize) {
+        clearRender();
+        return;
+    }
     float *vertex_ptr = vertexBuffer(maxBufferSize);
 
-    auto rowSize = m_history[0].data.size();
-    maxIndicesCount = MAX_HISTORY * (2 * rowSize + 2);
     if ([id_cast(MTLBuffer, m_indiciesBuffer) length] != maxIndicesCount * sizeof(unsigned int)) {
         [id_cast(MTLBuffer, m_indiciesBuffer) release];
         m_indiciesBuffer = [
@@ -225,55 +214,23 @@ void SpectrogramSeriesNode::renderSeries()
                            ];
     }
     auto *indicies_ptr = static_cast<unsigned int *>([id_cast(MTLBuffer, m_indiciesBuffer) contents]);
-    if (!indicies_ptr) {
+    if (!indicies_ptr || !vertex_ptr) {
         m_refreshBuffers = true;
         return;
     }
 
-    float t(0), tStep(0);
-    unsigned int j = 0, index = 0;
-    auto addPoint = [&] (const historyPoint & data, const float & time) {
-        if (j + 6  > maxBufferSize) {
-            qCritical("out of range");
-            return;
-        }
-        vertex_ptr[j + 0] = data[0];
-        vertex_ptr[j + 1] = time;
-        vertex_ptr[j + 2] = data[1];
-        vertex_ptr[j + 3] = data[2];
-        vertex_ptr[j + 4] = data[3];
-        vertex_ptr[j + 5] = data[4];
-        j += 6;
-        verticiesCount ++;
-    };
-
-    auto addIndices = [&](const unsigned int value) {
-        if (indicesCount >= maxIndicesCount) {
-            qCritical("out of indices count");
-            return;
-        }
-        indicies_ptr[indicesCount++] = value;
-    };
-
-    for (auto row = m_history.crbegin(); row != m_history.crend(); ++row) {
-        const historyRowData *rowData = &(row->data);
-        tStep = row->time / 1000.f;
-        if (rowData->size() != rowSize) {
-            t += tStep;
-            continue;
-        }
-        unsigned int i = 0;
-        addIndices(index + i);
-        for (; i < rowData->size(); ++i) {
-            addPoint(rowData->at(i), t);
-            addIndices(index + i);
-            addIndices(index + i + rowSize);
-        }
-        addIndices(index + (i - 1) + rowSize);
-        t += tStep;
-        index += rowSize;
+    int levelMin = m_min, levelMid = m_mid, levelMax = m_max;
+    if (m_autoRange) {
+        m_autoLevels.thresholds(static_cast<float>(m_autoSpan), levelMin, levelMid, levelMax);
     }
-    indicesCount--;
+    unsigned int verticiesCount = 0, indicesCount = 0;
+    SpectrogramPalette::buildMesh(m_history, levelMin, levelMid, levelMax, m_colorScheme,
+                                  vertex_ptr, maxBufferSize, indicies_ptr, maxIndicesCount,
+                                  verticiesCount, indicesCount);
+    if (!indicesCount) {
+        clearRender();
+        return;
+    }
 
     void *matrix_ptr = [id_cast(MTLBuffer, m_matrixBuffer) contents];
     if (matrix_ptr) {

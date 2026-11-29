@@ -151,12 +151,23 @@ Item {
             title: qsTr("ppo")
             tooltip: qsTr("points per octave")
             Layout.preferredWidth: 110
-            model: [1, 3, 6, 12, 24, 48]
+            model: [1, 3, 6, 12, 24, 48, 96]
             Component.onCompleted: {
                 currentIndex = model.indexOf(dataObject.pointsPerOctave);
             }
             currentIndex: model.indexOf(dataObject.pointsPerOctave);
             onCurrentIndexChanged: dataObject.pointsPerOctave = model[currentIndex];
+        }
+
+        TitledCombo {
+            title: qsTr("time")
+            tooltip: qsTr("smoothing over time: takes the flicker out without the lag of the measurement's averaging")
+            Layout.preferredWidth: 110
+            readonly property var values: [0, 80, 150, 250, 500, 1000]
+            model: ["off", "80 ms", "150 ms", "250 ms", "0.5 s", "1 s"]
+            Component.onCompleted: currentIndex = Math.max(0, values.indexOf(dataObject.timeSmoothing))
+            currentIndex: Math.max(0, values.indexOf(dataObject.timeSmoothing))
+            onActivated: dataObject.timeSmoothing = values[index]
         }
 
         CheckBox {

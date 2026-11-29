@@ -70,6 +70,7 @@ void SpectrogramSeriesRenderer::synchronize(QQuickFramebufferObject *item)
         m_colorScheme = plot->colorScheme();
         m_autoRange = plot->autoRange();
         m_autoSpan = plot->autoSpan();
+        m_timeSmoothing = plot->timeSmoothing();
         m_active = plot->active();
     }
 }
@@ -86,19 +87,14 @@ void SpectrogramSeriesRenderer::renderSeries()
     if (!m_source->active() || !m_source->frequencyDomainSize())
         return;
 
-    float floor = -140.f;
+    constexpr float floor = -140.f;
 
-    historyRowData rowData;
     historyRow row;
     row.time = static_cast<int>(m_timer.restart());
     row.data.reserve(m_pointsPerOctave * 11);
     float value = 0.f;
-    // automatic levels follow the recent peak (one row behind, which nobody can see)
-    int levelMin = m_min, levelMid = m_mid, levelMax = m_max;
-    if (m_autoRange) {
-        m_autoLevels.thresholds(static_cast<float>(m_autoSpan), levelMin, levelMid, levelMax);
-    }
     float rowPeak = -1000.f;
+    m_smoothing.begin(row.time / 1000.f, m_timeSmoothing / 1000.f);
     auto accumalte = [m_source = m_source, &value] (const unsigned int &i) {
         if (i == 0) {
             return ;
@@ -108,95 +104,67 @@ void SpectrogramSeriesRenderer::renderSeries()
         value += level * level;
     };
     auto collected = [&] (const float & start, const float & end, const unsigned int &) {
-
-        value = 10 * log10f(value) + LEVEL_NORMALIZATION;
-
-        if (!std::isnormal(value)) {
+        value = 10 * log10f(m_smoothing.next(value)) + LEVEL_NORMALIZATION;
+        if (!std::isfinite(value) || value < floor) {
             value = floor;
         }
         if (value > rowPeak) {
             rowPeak = value;
         }
-        const auto c = SpectrogramPalette::color(value, static_cast<float>(levelMin), static_cast<float>(levelMid),
-                                                 static_cast<float>(levelMax), m_colorScheme);
-        historyPoint rgb;
-        rgb[0] = (start + end) / 2.f;
-        rgb[1] = c.r;
-        rgb[2] = c.g;
-        rgb[3] = c.b;
-        rgb[4] = c.a;
-        row.data.push_back(rgb);
-
+        // keep the level: colours are worked out when drawing, so every row uses
+        // the current range and the GPU can blend levels rather than colours
+        row.data.push_back({(start + end) / 2.f, value, 0.f, 0.f, 0.f});
         value = 0;
     };
 
     if (m_active) {
         iterate(m_pointsPerOctave, accumalte, collected);
+        m_smoothing.end();
 
-        //TODO: change to fifo instead of deque
         m_autoLevels.update(rowPeak, row.time / 1000.f);
         history.push_back(std::move(row));
-        if (history.size() > 51) {
+        if (history.size() > MAX_HISTORY) {
             history.pop_front();
         }
     }
+    if (history.empty()) {
+        return;
+    }
 
-    unsigned int maxBufferSize = 51 * (m_pointsPerOctave * 12 + 4) * 6,
-                 verticiesCount = 0, maxIndicesCount = 0, indicesCount = 0;
+    int levelMin = m_min, levelMid = m_mid, levelMax = m_max;
+    if (m_autoRange) {
+        m_autoLevels.thresholds(static_cast<float>(m_autoSpan), levelMin, levelMid, levelMax);
+    }
+
+    const std::size_t rowSize = history.back().data.size();
+    const std::size_t maxBufferSize = MAX_HISTORY * rowSize * 6;
+    const std::size_t maxIndicesCount = MAX_HISTORY * (2 * rowSize + 2);
     if (m_vertices.size() != maxBufferSize) {
         m_vertices.resize(maxBufferSize);
         m_refreshBuffers = true;
     }
-
-    auto rowSize = history[0].data.size();
-    maxIndicesCount = 51 * (2 * rowSize + 2);
     if (m_indices.size() != maxIndicesCount) {
         m_indices.resize(maxIndicesCount);
         m_refreshBuffers = true;
     }
 
-    float t(0), tStep(0);
-    unsigned int j = 0, index = 0;
-    auto addPoint = [&](const historyPoint & data, const float & time) {
-        if (j + 6 > maxBufferSize) {
-            return;
-        }
-        m_vertices[j + 0] = data[0];
-        m_vertices[j + 1] = time;
-        m_vertices[j + 2] = data[1];
-        m_vertices[j + 3] = data[2];
-        m_vertices[j + 4] = data[3];
-        m_vertices[j + 5] = data[4];
-        j += 6;
-        verticiesCount ++;
-    };
-
-    for (auto row = history.crbegin(); row != history.crend(); ++row) {
-
-        const historyRowData *rowData = &(row->data);
-        tStep = row->time / 1000.f;
-
-        if (rowData->size() != rowSize) {
-            t += tStep;
-            continue;
-        }
-        unsigned int i = 0;
-        m_indices[indicesCount++] = index + i;
-        for (; i < rowData->size(); ++i) {
-            addPoint(rowData->at(i), t);
-            m_indices[indicesCount++] = index + i;
-            m_indices[indicesCount++] = index + i + rowSize;
-        }
-        m_indices[indicesCount++] = index + (i - 1) + rowSize;
-        t += tStep;
-        index += rowSize;
+    unsigned int verticiesCount = 0, indicesCount = 0;
+    SpectrogramPalette::buildMesh(history, levelMin, levelMid, levelMax, m_colorScheme,
+                                  m_vertices.data(), m_vertices.size(), m_indices.data(), m_indices.size(),
+                                  verticiesCount, indicesCount);
+    if (!indicesCount) {
+        return;
     }
-    indicesCount--;
 
     m_program.setUniformValue(m_matrixUniform, m_matrix);
 
     if (m_openGL33CoreFunctions) {
         if (m_refreshBuffers) {
+            if (m_vertexBufferId) {
+                m_openGL33CoreFunctions->glDeleteBuffers(1, &m_vertexBufferId);
+                m_openGL33CoreFunctions->glDeleteBuffers(1, &m_indexBufferId);
+                m_openGL33CoreFunctions->glDeleteVertexArrays(1, &m_vertexArrayId);
+            }
             m_openGL33CoreFunctions->glGenBuffers(1, &m_vertexBufferId);
             m_openGL33CoreFunctions->glGenVertexArrays(1, &m_vertexArrayId);
             m_openGL33CoreFunctions->glGenBuffers(1, &m_indexBufferId);
@@ -207,7 +175,7 @@ void SpectrogramSeriesRenderer::renderSeries()
         m_openGL33CoreFunctions->glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_indexBufferId);
 
         if (m_refreshBuffers) {
-            m_openGL33CoreFunctions->glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(GLfloat) * maxIndicesCount, nullptr,
+            m_openGL33CoreFunctions->glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(GLuint) * maxIndicesCount, nullptr,
                                                   GL_DYNAMIC_DRAW);
             m_openGL33CoreFunctions->glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * maxBufferSize, nullptr, GL_DYNAMIC_DRAW);
             m_openGL33CoreFunctions->glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(GLfloat),
@@ -215,7 +183,7 @@ void SpectrogramSeriesRenderer::renderSeries()
             m_openGL33CoreFunctions->glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(GLfloat),
                                                            reinterpret_cast<const void *>(2 * sizeof(GLfloat)));
         }
-        m_openGL33CoreFunctions->glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, sizeof(GLfloat) * maxIndicesCount,
+        m_openGL33CoreFunctions->glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, sizeof(GLuint) * indicesCount,
                                                  m_indices.data());
         m_openGL33CoreFunctions->glBufferSubData(GL_ARRAY_BUFFER, 0, 6 * sizeof(GLfloat) * verticiesCount, m_vertices.data());
 
@@ -227,6 +195,22 @@ void SpectrogramSeriesRenderer::renderSeries()
 
         m_refreshBuffers = false;
     } else {
+        // old OpenGL: no palette shader, so put the colours in the vertices
+        for (unsigned int v = 0; v < verticiesCount; ++v) {
+            float *vertex = &m_vertices[v * 6];
+            const float position = vertex[2], fade = vertex[3];
+            const float mid = static_cast<float>(levelMid), min = static_cast<float>(levelMin);
+            const float level = position < 1.f ? min + position * (mid - min)
+                                               : mid + (position - 1.f) * (static_cast<float>(levelMax) - mid);
+            auto c = SpectrogramPalette::color(level, min, mid, static_cast<float>(levelMax), m_colorScheme);
+            if (position <= -fade) {
+                c.a = 0.f;
+            }
+            vertex[2] = c.r;
+            vertex[3] = c.g;
+            vertex[4] = c.b;
+            vertex[5] = c.a;
+        }
         m_openGLFunctions->glVertexAttribPointer(static_cast<GLuint>(m_positionAttribute), 2,
                                                  GL_FLOAT, GL_FALSE, LINE_VERTEX_SIZE * sizeof(GLfloat),
                                                  static_cast<const void *>(m_vertices.data()));
