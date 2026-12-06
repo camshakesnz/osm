@@ -67,6 +67,7 @@
         <file alias="Loudness/LoudnessProperties.qml">qml/Loudness/LoudnessProperties.qml</file>
         <file alias="Clock/ClockView.qml">qml/Clock/ClockView.qml</file>
         <file alias="Clock/ClockProperties.qml">qml/Clock/ClockProperties.qml</file>
+        <file alias="WebRemoteProperties.qml">qml/WebRemoteProperties.qml</file>
         <file alias="SplLog/SplLogView.qml">qml/SplLog/SplLogView.qml</file>
         <file alias="SplLog/SplLogProperties.qml">qml/SplLog/SplLogProperties.qml</file>
         <file alias="SPL/Meter.qml">qml/SPL/Meter.qml</file>
@@ -82,5 +83,8 @@
         <file alias="source/Equalizer.qml">qml/source/Equalizer.qml</file>
         <file alias="source/EqualizerProperties.qml">qml/source/EqualizerProperties.qml</file>
         <file alias="EQPoints.qml">qml/EQPoints.qml</file>
+        <file alias="web/index.html">web/index.html</file>
+        <file alias="web/app.js">web/app.js</file>
+        <file alias="web/style.css">web/style.css</file>
     </qresource>
 </RCC>

@@ -163,6 +163,25 @@ Item {
                 ToolTip.text: qsTr("remote control (iPad / other computers)")
                 ToolTip.delay: 600
             }
+
+            Button {
+                text: "iPad"
+                flat: true
+                implicitHeight: 34
+                topInset: 0
+                bottomInset: 0
+                leftPadding: 8
+                rightPadding: 8
+                font.pixelSize: 12
+                font.bold: webRemote.enabled
+                Material.foreground: webRemote.clients > 0 ? Material.color(Material.Green) :
+                                     (webRemote.enabled ? Material.accent : Material.secondaryTextColor)
+                onClicked: applicationWindow.properiesbar.open(null, "qrc:/WebRemoteProperties.qml", qsTr("Web remote"))
+                ToolTip.visible: hovered
+                ToolTip.text: webRemote.enabled ? qsTr("web remote on: %1").arg(webRemote.addresses.length ? webRemote.addresses[0] : "")
+                                                : qsTr("web remote: control and watch from an iPad's browser")
+                ToolTip.delay: 600
+            }
         }
     }
 

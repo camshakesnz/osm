@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OSM Remote">
+<meta name="theme-color" content="#000000">
+<title>OSM Remote</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="login" class="overlay">
+  <div class="login-box">
+    <div class="brand">Open Sound Meter <span>remote</span></div>
+    <p>Enter the PIN shown on the computer (the <b>iPad</b> button at the bottom right of OSM).</p>
+    <input id="pin" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="PIN">
+    <button id="connect" class="big primary">Connect</button>
+    <div id="login-error" class="error"></div>
+  </div>
+</div>
+
+<header id="top">
+  <div class="brand">OSM</div>
+  <div id="views" class="views"></div>
+  <div class="spacer"></div>
+  <div id="status" class="status" title="connection"><span class="dot"></span><span id="status-text">connecting…</span></div>
+</header>
+
+<main id="app">
+  <section id="charts"></section>
+  <aside id="side">
+    <div class="card" id="generator-card">
+      <div class="card-title">Generator <span id="gen-type" class="dim"></span></div>
+      <div class="row">
+        <button id="gen-toggle" class="big toggle">Off</button>
+        <div class="stepper">
+          <button data-gain="-6">−6</button>
+          <button data-gain="-1">−1</button>
+          <span id="gen-gain">– dB</span>
+          <button data-gain="1">+1</button>
+          <button data-gain="6">+6</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="capture-card">
+      <div class="card-title">Capture <span id="capture-target" class="dim"></span></div>
+      <div id="spatial-off" class="row">
+        <button id="capture" class="big primary">Capture</button>
+        <button id="capture-all" class="big">All</button>
+        <button id="spatial-start" class="big">Spatial avg</button>
+      </div>
+      <div id="spatial-on" class="row hidden">
+        <button id="spatial-capture" class="big primary">Capture position 1</button>
+        <button id="spatial-stop" class="big">Finish</button>
+      </div>
+      <div class="row small-row">
+        <button id="reset-avg">Reset averages</button>
+      </div>
+    </div>
+
+    <div class="card" id="log-card">
+      <div class="card-title">SPL log <span id="log-label" class="dim"></span></div>
+      <div class="row">
+        <button id="log-toggle" class="big">Start log</button>
+        <div id="log-now" class="log-now"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Measurements</div>
+      <div id="measurements"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Traces <span class="dim">tap to show / hide</span></div>
+      <div id="traces"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

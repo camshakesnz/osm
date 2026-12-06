@@ -27,6 +27,8 @@ Item {
     property alias settings: model.settings
     //! the mouse is over one of the meters
     readonly property bool hovered: view.hoverCount > 0
+    //! the meters, for the web remote
+    readonly property alias meterModel: model
     anchors.fill: parent
 
     TableView{

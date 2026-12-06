@@ -16,6 +16,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "spllogger.h"
+#include "webremote/webremote.h"
 #include <QApplication>
 #include <QQmlApplicationEngine>
 #include <QtQuick/QQuickView>
@@ -100,6 +101,7 @@ int main(int argc, char *argv[])
     auto generator = std::make_shared<Generator>(settings.getGroup("generator"));
     Shared::SourceList sourceList = std::make_shared<SourceList>();
     SplLogger splLogger(sourceList.get());
+    WebRemote webRemote(sourceList.get(), generator.get(), &splLogger);
     sourceList->setStoreChirpSets(true);
     AutoSaver autoSaver(settings.getGroup("autosaver"), sourceList);
     auto t = new TargetTrace(settings.getGroup("targettrace"));
@@ -144,6 +146,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("applicationAppearance", &appearence);
     engine.rootContext()->setContextProperty("sourceList", sourceList.get());
     engine.rootContext()->setContextProperty("splLogger", &splLogger);
+    engine.rootContext()->setContextProperty("webRemote", &webRemote);
     engine.rootContext()->setContextProperty("generatorModel", generator.get());
     engine.rootContext()->setContextProperty("targetTraceModel", t);
     engine.rootContext()->setContextProperty("notifier", notifier);

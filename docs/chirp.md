@@ -256,6 +256,31 @@ report with the figures and the graph; **CSV…** saves one line per second. Whi
 copy is also written as it goes to the app data folder (`SPL logs`), so a crash doesn't lose it.
 Levels are the same as the SPL meters show, so calibrate the measurement first.
 
+# Web remote (iPad)
+
+Click **iPad** at the bottom right of the measurements panel and turn **Web remote** on. It shows
+an address such as `http://192.168.1.20:8080` and a 4-digit PIN. On the iPad (same Wi-Fi), open
+that address in Safari and enter the PIN. *Share → Add to Home Screen* makes it open full-screen
+like an app.
+
+The computer does all the measuring; the iPad only draws what it sends, so older iPads keep up.
+The page follows the computer: the current view's charts (spectrum, spectrograph, magnitude,
+phase, coherence, impulse, numeric SPL meters, SPL log, clock) with the computer's smoothing,
+ranges and meter settings. Tap a chart for a readout of every trace at that frequency (tap the
+same place again to hide it). From the iPad you can:
+
+- switch views, turn the generator on/off and change its level;
+- **Capture** (the measurement you tapped, or the first one on), Capture all, Reset averages;
+- **Spatial avg** → *Capture position 1, 2, 3…* → *Finish*: walk the room and capture each mic
+  position; the average builds as you go, in its own folder on the computer;
+- turn measurements on/off, **Find** delay, **Track**; show/hide captured traces;
+- start/stop the SPL log and watch its figures.
+
+Settings, files and chart setup stay on the computer. **New PIN** makes everyone connected sign in
+again. The first time, the computer's firewall may ask to allow Open Sound Meter to accept incoming
+connections: allow it (private networks on Windows). If the venue Wi-Fi keeps devices apart, use
+the Mac's hotspot or a travel router.
+
 # Measurements kept off the charts
 
 Each measurement block has a small **◉** button next to its name. Click it (it turns orange, **◌**)

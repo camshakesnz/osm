@@ -34,6 +34,26 @@ Item {
     property string settingsGroup: ""
     //! charts in the main window can be popped out into their own window
     property bool canPopOut: true
+    //! 1-3 for the main window's charts: shown on the web remote (0: pop-outs)
+    property int remoteSlot: 0
+    function publishToRemote() {
+        if (remoteSlot > 0 && typeof webRemote !== "undefined") {
+            webRemote.setChart(remoteSlot, chartview, chart,
+                               chart.type == "Numeric" ? splGrid.meterModel : null);
+        }
+    }
+    Component.onCompleted: Qt.callLater(publishToRemote)
+    Component.onDestruction: {
+        if (remoteSlot > 0 && typeof webRemote !== "undefined") {
+            webRemote.clearChart(remoteSlot, chartview);
+        }
+    }
+    Connections {
+        target: chart
+        function onTypeChanged() {
+            Qt.callLater(chartview.publishToRemote);
+        }
+    }
     //! the mouse is over this chart (its corner buttons are showing)
     readonly property bool mouseOver: chartHover.hovered || opener.containsMouse ||
                                       settingsButton.hovered || popOutButton.hovered || smoothingButton.hovered ||

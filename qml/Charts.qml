@@ -154,6 +154,7 @@ Item {
                 onTypeChanged: applicationSettings.setValue(chartsLayout.groupFor(1) + "/type", type)
 
                 settingsGroup: chartsLayout.groupFor(1)
+                remoteSlot: 1
                 Component.onCompleted: {
                     settings = applicationSettings.getGroup(chartsLayout.groupFor(1));
                 }
@@ -172,6 +173,7 @@ Item {
                 onTypeChanged: applicationSettings.setValue(chartsLayout.groupFor(2) + "/type", type)
 
                 settingsGroup: chartsLayout.groupFor(2)
+                remoteSlot: 2
                 Component.onCompleted: {
                     settings = applicationSettings.getGroup(chartsLayout.groupFor(2));
                 }
@@ -190,6 +192,7 @@ Item {
                 onTypeChanged: applicationSettings.setValue(chartsLayout.groupFor(3) + "/type", type)
 
                 settingsGroup: chartsLayout.groupFor(3)
+                remoteSlot: 3
                 Component.onCompleted: {
                     settings = applicationSettings.getGroup(chartsLayout.groupFor(3));
                 }

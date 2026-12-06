@@ -1,6 +1,6 @@
 TEMPLATE = app
 
-QT += qml quick quickcontrols2 core
+QT += qml quick quickcontrols2 core network
 CONFIG += c++1z
 CONFIG += sdk_no_version_check
 CONFIG += qmltypes
@@ -81,6 +81,7 @@ SOURCES += src/main.cpp \
     src/source/equalizer.cpp \
     src/sourcelist.cpp \
     src/spllogger.cpp \
+    src/webremote/webremote.cpp \
     src/targettrace.cpp \
     \
     src/math/bandpass.cpp \
@@ -253,6 +254,7 @@ HEADERS += \
     src/shared/source_shared.h \
     src/sourcelist.h \
     src/spllogger.h \
+    src/webremote/webremote.h \
     src/model/metertablemodel.h \
     src/model/sourcemodel.h \
     src/source/standardline.h \

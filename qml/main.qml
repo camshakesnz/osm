@@ -565,6 +565,75 @@ ApplicationWindow {
         id: tools
     }
 
+    // ------------------------------------------------------------ web remote (iPad)
+    // what the remote page shows besides the charts, and the commands it sends
+    Binding {
+        target: webRemote
+        property: "views"
+        value: applicationWindow.viewList.map(function(id) {
+            return {"id": id, "name": applicationWindow.viewName(id)};
+        })
+    }
+    Binding {
+        target: webRemote
+        property: "currentView"
+        value: applicationWindow.currentViewId
+    }
+    Binding {
+        target: webRemote
+        property: "spatialActive"
+        value: tools.spatialActive
+    }
+    Binding {
+        target: webRemote
+        property: "spatialCount"
+        value: tools.spatialCount
+    }
+    function sourceById(id) {
+        var found = null;
+        var wanted = String(id).replace(/[{}]/g, "").toLowerCase();
+        forEachSource(sourceList, function(s) {
+            if (!found && String(s.data.uuid).replace(/[{}]/g, "").toLowerCase() === wanted) {
+                found = s;
+            }
+        });
+        return found;
+    }
+    Connections {
+        target: webRemote
+        function onCommand(name, args) {
+            switch (name) {
+            case "capture":
+                var s = args.id ? applicationWindow.sourceById(args.id) : null;
+                if (s && s.data && s.data.objectName === "Measurement") {
+                    applicationWindow.storeMeasurement(s.data);
+                } else {
+                    applicationWindow.captureSelected();
+                }
+                break;
+            case "captureAll":
+                applicationWindow.captureAll();
+                break;
+            case "resetAverages":
+                applicationWindow.resetAverages();
+                break;
+            case "spatialStart":
+                if (!tools.spatialActive) {
+                    tools.startSpatial();
+                }
+                break;
+            case "spatialStop":
+                tools.stopSpatial();
+                break;
+            case "view":
+                if (args.id) {
+                    applicationWindow.setView(args.id);
+                }
+                break;
+            }
+        }
+    }
+
     //Properties area: in the floating settings window, or docked along the bottom
     PropetiesBar {
         id: bottomtab
